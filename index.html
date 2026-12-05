@@ -747,14 +747,23 @@ const ENG = (() => {
   const rollen = s => s.gr.map(g => g.r);
   const sig = s => s.gr.map(g => g.r).filter(r => ["AO", "DO", "GO", "PO", "PV"].includes(r)).sort().join(",");
   const DATP = ["von", "mit", "zu", "zur", "zum", "aus", "bei", "beim", "nach", "seit", "vom"];
-  const WECHSEL = ["in", "im", "ins", "an", "am", "auf", "über", "unter", "hinter", "vor", "neben", "zwischen"];
+  const WECHSEL = ["in", "im", "ins", "an", "am", "ans", "auf", "aufs", "über", "unter", "hinter", "vor", "neben", "zwischen"];
   const PKAS = { mit: "Dativ", von: "Dativ", vom: "Dativ", aus: "Dativ", bei: "Dativ", beim: "Dativ", seit: "Dativ", nach: "Dativ", zu: "Dativ", zur: "Dativ", zum: "Dativ", um: "Akkusativ", durch: "Akkusativ", ohne: "Akkusativ", für: "Akkusativ", wegen: "Genitiv", trotz: "Genitiv", während: "Genitiv", aufgrund: "Genitiv", ungeachtet: "Genitiv", bis: "Akkusativ" };
+  /* Kasus nach Wechselpräposition aus dem Begleiter bestimmen (im/am = Dativ, ins/ans/aufs = Akkusativ) */
+  const VERSCHM = { im: "in dem", am: "an dem", ins: "in das", ans: "an das", aufs: "auf das", beim: "bei dem", vom: "von dem", zum: "zu dem", zur: "zu der" };
+  const BEGL_DAT = ["dem", "einem", "meinem", "deinem", "seinem", "ihrem", "unserem", "eurem", "der", "einer", "meiner", "deiner", "seiner", "ihrer", "unserer", "eurer"];
+  const BEGL_AKK = ["den", "einen", "meinen", "deinen", "seinen", "ihren", "unseren", "euren", "die", "eine", "meine", "deine", "seine", "ihre", "unsere", "eure", "das", "ein", "mein", "dein", "sein", "ihr", "unser", "euer"];
+  const wechselKasus = ws => { const p = ws[0].w.toLowerCase(), n = ws[1] ? ws[1].w.toLowerCase() : "";
+    if (["im", "am"].includes(p)) return "Dativ"; if (["ins", "ans", "aufs"].includes(p)) return "Akkusativ";
+    if (BEGL_DAT.includes(n)) return "Dativ"; if (BEGL_AKK.includes(n)) return "Akkusativ";
+    if (p === "vor" && ws[1] && ws[1].t === "N") return "Dativ";   /* vor Freude, vor Lachen */
+    return null; };
   const frageWort = (s, gi) => { const g = s.gr[gi], ws = gIdx(s, gi).map(i => s.toks[i]), first = ws[0].w.toLowerCase();
     switch (g.r) {
       case "S": return "Wer oder was"; case "AO": return "Wen oder was"; case "DO": return "Wem"; case "GO": return "Wessen";
       case "PO": return ucf(first) + (DATP.includes(first) ? " wem oder was" : " wen oder was");
       case "PV": return ws.some(t => t.t === "N") ? "Was" : "Wie";
-      case "LA": return "Wo oder wohin";
+      case "LA": { const k = WECHSEL.includes(first) ? wechselKasus(ws) : null; return k === "Dativ" ? "Wo" : k === "Akkusativ" || ["zu", "zum", "zur", "nach"].includes(first) ? "Wohin" : "Wo oder wohin"; }
       case "TA": return first === "seit" ? "Seit wann" : ws.some(t => t.w === "ganzen") ? "Wie lange" : "Wann";
       case "MA": return first === "mit" ? "Womit" : "Wie";
       case "KA": return "Warum"; case "KO": return "Unter welcher Bedingung"; case "KZ": return "Trotz welcher Umstände";
@@ -772,12 +781,20 @@ const ENG = (() => {
     const order = [k, 1].concat(s.gr.map((g, i) => i).filter(i => i !== k && i !== 1)); return groupsSentence(order.map(gi => ({ sid: s.id, gi }))); };
   const kasusVon = (s, gi) => { const g = s.gr[gi], ws = gIdx(s, gi).map(i => s.toks[i]), f = ws[0];
     if (g.r === "S") return "Nominativ"; if (g.r === "AO") return "Akkusativ"; if (g.r === "DO") return "Dativ"; if (g.r === "GO") return "Genitiv";
-    if (g.r === "P") return "Kein Kasus: Das ist ein Verb.";
+    if (g.r === "P") return ws.length === 1 && !ws[0].t ? "Kein Kasus: „" + ws[0].w + "“ ist ein Verbzusatz und gehört zum Prädikat." : "Kein Kasus: Das ist ein Verb.";
     if (g.r === "PV") return ws.some(t => t.t === "N") ? "Nominativ (Gleichsetzungsnominativ nach sein, werden, bleiben)" : "Kein Kasus: ein Adjektiv nach sein, werden oder bleiben.";
-    if (f.t === "Praep") { const p = f.w.toLowerCase(); if (PKAS[p]) return "Präpositionalgruppe: „" + f.w + "“ verlangt den " + PKAS[p] + ".";
-      if (WECHSEL.includes(p)) return "Präpositionalgruppe mit der Wechselpräposition „" + f.w + "“: bei „Wo?“ Dativ, bei „Wohin?“ Akkusativ."; return "Präpositionalgruppe: Den Kasus bestimmt die Präposition „" + f.w + "“."; }
+    if (f.t === "Praep") { const p = f.w.toLowerCase(), vs = VERSCHM[p] ? " („" + f.w.toLowerCase() + "“ = „" + VERSCHM[p] + "“)" : "";
+      const kopf = g.r === "PO" ? "Präpositionalobjekt: Das Verb verlangt die Präposition „" + f.w.toLowerCase() + "“" + vs + ". " : "Präpositionalgruppe" + vs + ": ";
+      if (PKAS[p]) return kopf + (g.r === "PO" ? "Danach steht der " : "„" + f.w.toLowerCase() + "“ verlangt den ") + PKAS[p] + ".";
+      if (WECHSEL.includes(p)) { const k = wechselKasus(ws);
+        if (k && g.r === "LA") return kopf + "Hier steht der " + k + (k === "Dativ" ? ", weil ein Ort angegeben wird (Frage: Wo?)." : ", weil eine Richtung oder ein Weg angegeben wird (Frage: Wohin?).");
+        if (k) return kopf + "Hier steht der " + k + ".";
+        return kopf + "Den Kasus bestimmt die Präposition „" + f.w.toLowerCase() + "“."; }
+      return kopf + "Den Kasus bestimmt die Präposition „" + f.w.toLowerCase() + "“."; }
     if (ws.some(t => t.t === "N")) return "Akkusativ (Zeitangabe ohne Präposition)";
-    return "Kein Kasus: ein Adverb oder ein unveränderliches Wort."; };
+    const adj = ws.filter(t => !t.p && !t.t);
+    if (adj.length) return "Kein Kasus: „" + adj[adj.length - 1].w + "“ ist hier ein adverbial gebrauchtes Adjektiv und wird nicht gebeugt.";
+    return "Kein Kasus: ein Adverb, es ist unveränderlich."; };
   E.kasus = kasusVon;
 
   /* ---------------- Aufgaben aus der Auswahl erzeugen ---------------- */
@@ -913,13 +930,15 @@ const ENG = (() => {
     return v;
   };
   const art = r => (r === "S" || r === "P" ? "das " : "ein ") + kn(r);
-  const VERWECHSEL = { S: ["AO", "DO"], AO: ["DO", "S"], DO: ["AO", "GO"], GO: ["DO"], PO: ["AO", "LA"], PV: ["AO", "S"], LA: ["TA", "PO"], TA: ["LA", "MA"], MA: ["KA", "LA"], KA: ["MA", "TA"], KO: ["KA", "TA"], KZ: ["KA", "KO"], P: ["S"] };
+  const VERWECHSEL = { S: ["AO", "DO"], AO: ["DO", "S"], DO: ["AO", "GO"], GO: ["DO"], PO: ["AO", "LA"], PV: ["AO", "S"], LA: ["TA", "PO"], TA: ["LA", "MA"], MA: ["KA", "LA"], KA: ["MA", "TA"], KO: ["KA", "KZ"], KZ: ["KA", "KO"], P: ["S"] };
   function fallenSaetze(s) { const T = [], F = [], q = x => "„" + x + "“";
     s.gr.forEach((g, gi) => { const ti = gIdx(s, gi), txt = gText(s, gi, false), nomen = ti.filter(i => s.toks[i].t === "N" && !s.toks[i].at);
-      if (ti.length > 1 && nomen.length) { T.push({ txt: q(txt) + " ist im Satz " + art(g.r) + ".", ok: true }); F.push({ txt: q(txt) + " ist ein Nomen.", ok: false });
+      if (ti.length > 1 && nomen.length) { T.push({ txt: q(txt) + " ist im Satz " + art(g.r) + ".", ok: true }); F.push({ txt: q(txt) + " ist ein einzelnes Nomen.", ok: false });
         if (has("N")) T.push({ txt: q(s.toks[nomen[0]].w) + " ist ein Nomen.", ok: true });
         const v = (VERWECHSEL[g.r] || []).filter(has); if (v.length) F.push({ txt: q(txt) + " ist im Satz " + art(v[0]) + ".", ok: false }); }
-      if (g.r === "P" && ti.length === 1 && has("V")) T.push({ txt: q(txt) + " ist ein Verb und bildet das Prädikat.", ok: true });
+      if (g.r === "P" && ti.length === 1 && s.toks[ti[0]].t === "V" && has("V")) T.push({ txt: q(txt) + " ist ein Verb und bildet das Prädikat.", ok: true });
+      if (g.r === "P" && ti.length === 1 && !s.toks[ti[0]].t) { const pt = s.gr.map((x, i) => x.r === "P" ? gText(s, i, false) : null).filter(Boolean).join(" … ");
+        T.push({ txt: q(txt) + " gehört als Verbzusatz zum Prädikat " + q(pt) + ".", ok: true }); F.push({ txt: q(txt) + " ist eine Präposition.", ok: false }); }
       const ats = ti.filter(i => s.toks[i].at);
       if (ats.length && has("AT")) { const a = join(ats.map(i => tokTxt(s, i, false)));
         T.push({ txt: q(a) + " ist ein Attribut.", ok: true }); F.push({ txt: q(a) + " ist ein eigenes Satzglied.", ok: false });

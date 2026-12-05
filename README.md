@@ -10,6 +10,12 @@ Hier liegt die **Schülerdatei** des Klassenspiels *Satzfabrik* (Wortarten und S
 2. Die Lernenden öffnen den Link oben in Safari oder einem anderen Browser.
 3. Sie geben Namen oder Kürzel und den Code ein und tippen auf „Verbinden“.
 
+**Hinweis für Lehrkräfte:** Bei iPads muss die Schülerdatei über eine Internetseite angeboten werden, weil sich eine
+HTML-Datei dort nicht per Doppelklick öffnen lässt. Diese Seite stellt die Schülerdatei **bis auf Weiteres** bereit.
+Das Angebot ist freiwillig und **nicht Teil des Vertrags** beim Kauf der Satzfabrik. Es kann jederzeit ohne Ankündigung
+geändert oder eingestellt werden. Lehrkräfte sollten die Schülerdatei deshalb auch selbst anbieten können
+(z. B. auf der Schulhomepage oder einem Webspeicher der Schule).
+
 Diese Seite enthält **keine Sätze und keine Lösungen**. Ohne die Lehrkraft-Datei lässt sich nicht spielen.
 Spielstände werden hier nicht gespeichert.
 
